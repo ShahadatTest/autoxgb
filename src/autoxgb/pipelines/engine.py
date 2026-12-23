@@ -407,11 +407,12 @@ class PipelineEngine:
         config = step.config
         original_cols = len(df.columns)
 
+        datetime_cols = config.get("datetime_columns", [])
         # Encode categorical columns
         if config.get("encode_categorical", True):
             categorical_cols = df.select_dtypes(include=["object", "category", "string"]).columns
             for col in categorical_cols:
-                if col != config.get("target_column"):
+                if col != config.get("target_column") and col not in datetime_cols:
                     # Label encoding for high cardinality, one-hot for low
                     if df[col].nunique() > 10:
                         df[col] = df[col].astype("category").cat.codes
@@ -419,15 +420,14 @@ class PipelineEngine:
                         dummies = pd.get_dummies(df[col], prefix=col, drop_first=True)
                         df = pd.concat([df.drop(columns=[col]), dummies], axis=1)
 
-        # Create datetime features
-        datetime_cols = config.get("datetime_columns", [])
+        # Create datetime features from the original values left above.
         for col in datetime_cols:
             if col in df.columns:
-                df[col] = pd.to_datetime(df[col], errors="coerce")
-                df[f"{col}_year"] = df[col].dt.year
-                df[f"{col}_month"] = df[col].dt.month
-                df[f"{col}_day"] = df[col].dt.day
-                df[f"{col}_dayofweek"] = df[col].dt.dayofweek
+                parsed = pd.to_datetime(df[col], errors="coerce")
+                df[f"{col}_year"] = parsed.dt.year
+                df[f"{col}_month"] = parsed.dt.month
+                df[f"{col}_day"] = parsed.dt.day
+                df[f"{col}_dayofweek"] = parsed.dt.dayofweek
                 df = df.drop(columns=[col])
 
         # Scale numeric columns
