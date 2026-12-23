@@ -66,6 +66,8 @@ class Config(BaseSettings):
         """
         Load configuration from YAML or JSON file.
 
+        Empty YAML and JSON null both use the default settings.
+
         Args:
             config_path: Path to config file (.yaml, .yml, or .json)
 
@@ -73,7 +75,7 @@ class Config(BaseSettings):
             Config instance
 
         Raises:
-            ValueError: If file format is not supported
+            ValueError: If the format is unsupported or the file contains a non-mapping value
             FileNotFoundError: If file doesn't exist
         """
         config_path = Path(config_path)
@@ -95,7 +97,7 @@ class Config(BaseSettings):
         """Load config from JSON file."""
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        return cls(**data)
+        return cls._from_file_data(data, path)
 
     @classmethod
     def _load_yaml(cls, path: Path) -> "Config":
@@ -110,7 +112,17 @@ class Config(BaseSettings):
         with open(path, "r", encoding="utf-8") as f:
             data = yaml.safe_load(f)
 
-        return cls(**data) if data else cls()
+        return cls._from_file_data(data, path)
+
+    @classmethod
+    def _from_file_data(cls, data: Any, path: Path) -> "Config":
+        if data is None:
+            return cls()
+        if not isinstance(data, dict):
+            raise ValueError(
+                f"Config file {path} must contain a mapping of settings, got {type(data).__name__}"
+            )
+        return cls(**data)
 
     def save(self, path: Path, format: str = "json") -> None:
         """
