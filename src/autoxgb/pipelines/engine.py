@@ -324,7 +324,7 @@ class PipelineEngine:
         if "data" in context and context["data"] is not None:
             df = context["data"]
             if isinstance(df, pd.DataFrame):
-                context["df"] = df
+                context["df"] = df.copy()
                 return {"rows": len(df), "columns": len(df.columns)}
 
         # Load from file
@@ -368,16 +368,14 @@ class PipelineEngine:
                 if df[col].isnull().any():
                     if df[col].dtype in ["float64", "int64"]:
                         if strategy == "mean":
-                            df[col].fillna(df[col].mean(), inplace=True)
+                            df[col] = df[col].fillna(df[col].mean())
                         elif strategy == "median":
-                            df[col].fillna(df[col].median(), inplace=True)
+                            df[col] = df[col].fillna(df[col].median())
                         elif strategy == "zero":
-                            df[col].fillna(0, inplace=True)
+                            df[col] = df[col].fillna(0)
                     else:
-                        df[col].fillna(
-                            df[col].mode()[0] if len(df[col].mode()) > 0 else "unknown",
-                            inplace=True,
-                        )
+                        mode = df[col].mode()
+                        df[col] = df[col].fillna(mode.iloc[0] if not mode.empty else "unknown")
 
         # Remove duplicates
         if config.get("remove_duplicates", False):
