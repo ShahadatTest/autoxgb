@@ -1,6 +1,7 @@
 """Tests for NotificationService."""
 
 import smtplib
+from copy import deepcopy
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -24,6 +25,18 @@ def test_all_supported_channels_construct_without_error():
 def test_default_channel_is_file():
     service = NotificationService(use_narrative=False)
     assert service.enabled_channels == ["file"]
+
+
+def test_default_file_log_does_not_mutate_caller_config(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    config = {"webhook": {"url": "http://127.0.0.1:9/example"}}
+    original = deepcopy(config)
+    service = NotificationService(enabled_channels=["file"], config=config, use_narrative=False)
+
+    assert service.send_custom_alert("Test subject", "Test message") == {"file": True}
+    assert config == original
+    (log_file,) = (tmp_path / "logs").glob("notifications_*.log")
+    assert "Test message" in log_file.read_text(encoding="utf-8")
 
 
 def _file_notifier(tmp_path):

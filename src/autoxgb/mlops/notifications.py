@@ -391,11 +391,8 @@ class NotificationService:
         self, subject: str, message: str, alert_type: str, severity: str, timestamp: datetime
     ) -> bool:
         """Log notification to file."""
-        if "file" not in self.config:
-            self.config["file"] = {"log_dir": "./logs"}
-
-        config = self.config["file"]
-        log_dir = Path(config["log_dir"])
+        config = self.config.get("file", {})
+        log_dir = Path(config.get("log_dir", "./logs"))
         log_dir.mkdir(parents=True, exist_ok=True)
 
         # Create log file name with date
