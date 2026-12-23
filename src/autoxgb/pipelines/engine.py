@@ -365,19 +365,28 @@ class PipelineEngine:
             strategy = config.get("missing_strategy", "mean")
 
             for col in df.columns:
-                if df[col].isnull().any():
-                    if df[col].dtype in ["float64", "int64"]:
-                        if strategy == "mean":
-                            df[col].fillna(df[col].mean(), inplace=True)
-                        elif strategy == "median":
-                            df[col].fillna(df[col].median(), inplace=True)
-                        elif strategy == "zero":
-                            df[col].fillna(0, inplace=True)
+                series = df[col]
+                if not series.isna().any():
+                    continue
+                if pd.api.types.is_numeric_dtype(series) and not pd.api.types.is_bool_dtype(series):
+                    if strategy == "mean":
+                        fill_value = series.mean()
+                    elif strategy == "median":
+                        fill_value = series.dropna().median()
+                    elif strategy == "zero":
+                        fill_value = 0
                     else:
-                        df[col].fillna(
-                            df[col].mode()[0] if len(df[col].mode()) > 0 else "unknown",
-                            inplace=True,
-                        )
+                        continue
+                    if (
+                        pd.api.types.is_integer_dtype(series)
+                        and pd.notna(fill_value)
+                        and fill_value % 1
+                    ):
+                        series = series.astype("Float64")
+                    df[col] = series.fillna(fill_value)
+                else:
+                    mode = series.mode()
+                    df[col] = series.fillna(mode.iloc[0] if not mode.empty else "unknown")
 
         # Remove duplicates
         if config.get("remove_duplicates", False):
