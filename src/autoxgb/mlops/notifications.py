@@ -222,7 +222,13 @@ class NotificationService:
 
         Returns:
             Dictionary of channel: success status
+
+        Raises:
+            ValueError: If severity is not one of the documented values.
         """
+        if severity not in ("info", "warning", "error"):
+            raise ValueError(f"severity must be 'info', 'warning' or 'error', got {severity!r}")
+
         if timestamp is None:
             timestamp = datetime.now()
 

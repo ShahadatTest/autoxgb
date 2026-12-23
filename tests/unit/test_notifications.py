@@ -34,6 +34,32 @@ def _file_notifier(tmp_path):
     )
 
 
+@pytest.mark.parametrize("severity", ["info", "warning", "error"])
+def test_custom_alert_accepts_documented_severity(tmp_path, severity):
+    notifier = _file_notifier(tmp_path)
+
+    assert notifier.send_custom_alert("Test subject", "Test message", severity) == {"file": True}
+    assert notifier.notification_history[-1]["severity"] == severity
+
+
+def test_custom_alert_defaults_to_info(tmp_path):
+    notifier = _file_notifier(tmp_path)
+
+    assert notifier.send_custom_alert("Test subject", "Test message") == {"file": True}
+    assert notifier.notification_history[-1]["severity"] == "info"
+
+
+@pytest.mark.parametrize("severity", ["critical", "WARNING", ""])
+def test_custom_alert_rejects_unknown_severity_without_sending(tmp_path, severity):
+    notifier = _file_notifier(tmp_path)
+
+    with pytest.raises(ValueError, match="severity must be 'info', 'warning' or 'error'"):
+        notifier.send_custom_alert("Test subject", "Test message", severity)
+
+    assert notifier.notification_history == []
+    assert not list(tmp_path.iterdir())
+
+
 def test_performance_alert_with_zero_baseline_is_sent(tmp_path):
     notifier = _file_notifier(tmp_path)
     degraded = [
